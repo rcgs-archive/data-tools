@@ -23,7 +23,7 @@ class Module extends AbstractModule
      */
     const TEMPLATE_PREFIXES = [
         13 => 'AGENT',
-        15 => 'CONTENTRATING',
+        15 => 'RATING',
         16 => 'RATINGDESCRIPTOR',
         22 => 'TOPIC',
         11 => 'VARIATION',

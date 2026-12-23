@@ -1,173 +1,236 @@
-import pandas as pd
-import numpy as np
-import re
+#!/usr/bin/env python3
+"""DSP または平坦化したメタデータスキーマ Excel から SHACL Turtle を作る。"""
 
-def shorten_uri(uri: str, prefixes: dict) -> str:
-    """URIを短縮形に変換する関数
-    Args:
-        uri: 完全なURI文字列
-        prefixes: プレフィックスの辞書 {プレフィックス: 名前空間}
-    Returns:
-        str: 短縮形のURI（適切なプレフィックスが見つからない場合は完全なURI）
-    """
-    # すでに短縮形の場合はそのまま返す
-    if ':' in uri and not uri.startswith('http'):
-        return uri
-        
-    # 最長マッチのプレフィックスを探す
-    longest_match = ''
-    prefix_to_use = None
-    
-    for prefix, namespace in prefixes.items():
-        if uri.startswith(namespace) and len(namespace) > len(longest_match):
-            longest_match = namespace
-            prefix_to_use = prefix
-    
-    if prefix_to_use:
-        return f"{prefix_to_use}:{uri[len(longest_match):]}"
-    
-    return f"<{uri}>"  # 短縮できない場合は完全なURIを<>で囲む
+from __future__ import annotations
 
-def process_max_count(value):
-    """最大出現回数を適切に処理する関数"""
-    if pd.isna(value) or str(value).upper() == 'N':
-        return None
-    try:
-        float_val = float(value)
-        if np.isnan(float_val):
-            return None
-        return int(float_val)
-    except (ValueError, TypeError):
-        return None
+import argparse
+from pathlib import Path
 
-def is_valid_property(row):
-    """プロパティが有効かどうかをチェックする関数"""
-    if pd.isna(row["URI"]) or pd.isna(row["クラス"]) or pd.isna(row["値域"]):
-        return False
-    max_count = process_max_count(row["最大出現回数"])
-    if max_count is None and str(row["最大出現回数"]).upper() != 'N':
-        return False
-    return True
+from openpyxl import load_workbook
 
-
-
-# プレフィックス定義
-prefixes = {
-    'sh': 'http://www.w3.org/ns/shacl#',
-    'dcat': 'http://www.w3.org/ns/dcat#',
-    'dcterms': 'http://purl.org/dc/terms/',
-    'xsd': 'http://www.w3.org/2001/XMLSchema#',
-    'foaf': 'http://xmlns.com/foaf/0.1/',
-    'ex': 'http://example.org/shapes/',
-    'ma': 'https://mediaarts-db.artmuseums.go.jp/data/property/',
-    'class': 'https://mediaarts-db.artmuseums.go.jp/data/class/',
-    'schema': 'https://schema.org/',
-    'skos': 'http://schema.org/',
-    'rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
-    'rdfs': 'http://www.w3.org/2000/01/rdf-schema#',
-    'rcgs': 'https://collection.rcgs.jp/terms/',
-    'dcndl': 'http://ndl.go.jp/dcndl/terms/',
-    'owl': 'http://www.w3.org/2002/07/owl#',
+PREFIXES = {
+    "sh": "http://www.w3.org/ns/shacl#",
+    "dcat": "http://www.w3.org/ns/dcat#",
+    "dcterms": "http://purl.org/dc/terms/",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "foaf": "http://xmlns.com/foaf/0.1/",
+    "ex": "http://example.org/shapes/",
+    "ma": "https://mediaarts-db.artmuseums.go.jp/data/property/",
+    "class": "https://mediaarts-db.artmuseums.go.jp/data/class/",
+    "schema": "https://schema.org/",
+    "skos": "http://schema.org/",
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "rcgs": "https://collection.rcgs.jp/terms/",
+    "dcndl": "http://ndl.go.jp/dcndl/terms/",
+    "owl": "http://www.w3.org/2002/07/owl#",
 }
 
-# 入力・出力ファイルのパス
-excel_file = "rcgs_metadataschema.xlsx"
-output_ttl = "rcgs_shacl_schema.ttl"
+SKIP_CLASSES = {"@NS", "rcgs:Thing"}
+RANGE_OVERRIDES = {
+    ("rcgs:Work", "schema:character"): "rcgs:Thing",
+    ("rcgs:Work", "schema:subjectOf"): "rcgs:Topic",
+}
 
-# エクセルデータを読み込む
-df = pd.read_excel(excel_file, dtype=str, header=0)
 
-# カラム名の整形
-df.columns = df.columns.str.strip().str.replace("\ufeff", "")
+def cell_text(value) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
 
-# 最小出現回数の処理
-df["最小出現回数"] = pd.to_numeric(df["最小出現回数"], errors="coerce").fillna(0).astype(int)
 
-# SHACL の Turtle ヘッダー
-ttl_template = "\n".join([f"@prefix {prefix}: <{uri}> ." for prefix, uri in prefixes.items()]) + "\n"
+def shorten_uri(uri: str) -> str:
+    if ":" in uri and not uri.startswith("http"):
+        return uri
+    longest = ""
+    prefix_to_use = None
+    for prefix, namespace in PREFIXES.items():
+        if uri.startswith(namespace) and len(namespace) > len(longest):
+            longest = namespace
+            prefix_to_use = prefix
+    if prefix_to_use:
+        return f"{prefix_to_use}:{uri[len(longest):]}"
+    return f"<{uri}>"
 
-# クラスごとの SHACL Shape を格納する辞書
-shapes = {}
 
-# 各行を SHACL 形式に変換
-for _, row in df.iterrows():
-    if not is_valid_property(row):
-        continue
-    
-    label = row["ラベル"]
-    uri = row["URI"]
-    min_count = row["最小出現回数"]
-    max_count = process_max_count(row["最大出現回数"])
-    target_class = row["クラス"]
-    value_range = row["値域"]
-    comment = row["コメント"]
+def process_max_count(value) -> int | None:
+    text = cell_text(value).upper()
+    if not text or text in {"N", "-", "NONE"}:
+        return None
+    try:
+        return int(float(text))
+    except ValueError:
+        return None
 
-    # URIを短縮形に変換
-    shortened_uri = shorten_uri(uri, prefixes)
 
-    # SHACL Shape の識別子
-    shape_name = target_class.split(":")[-1] + "Shape"
-    shape_uri = f"ex:{shape_name}"
+def process_min_count(value) -> int:
+    text = cell_text(value)
+    if not text:
+        return 0
+    try:
+        return int(float(text))
+    except ValueError:
+        return 0
 
-    # クラスごとの SHACL ノードを作成
-    if shape_uri not in shapes:
-        shapes[shape_uri] = f"{shape_uri}\n    a sh:NodeShape ;\n    sh:targetClass {target_class} ;\n"
 
-    # sh:datatype または sh:class の決定
+def turtle_escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def infer_range(target_class: str, uri: str, value_type: str, constraint: str) -> str:
+    override = RANGE_OVERRIDES.get((target_class, uri))
+    if override:
+        return override
+    if constraint:
+        if constraint.startswith('"') or constraint.startswith("http"):
+            return constraint
+        if constraint == "URI":
+            return "dcterms:URI"
+        if constraint.startswith("bibo:"):
+            return "rdfs:Class"
+        return constraint
+    if value_type in {"文字列", "ID"}:
+        return "xsd:string"
+    if value_type == "整数":
+        return "xsd:integer"
+    if value_type == "参照値":
+        if uri == "rdfs:seeAlso":
+            return "dcterms:URI"
+        return "rdfs:Class"
+    return ""
+
+
+def read_rows(path: Path) -> list[dict[str, str]]:
+    workbook = load_workbook(path, data_only=True)
+    sheet = workbook[workbook.sheetnames[0]]
+    rows = list(sheet.iter_rows(values_only=True))
+    workbook.close()
+    if not rows:
+        return []
+    first = cell_text(rows[0][0] if rows[0] else "")
+    if first == "[@NS]" or first.startswith("["):
+        return read_dsp_rows(rows)
+    return read_flat_rows(rows)
+
+
+def read_dsp_rows(rows: list[tuple]) -> list[dict[str, str]]:
+    current = ""
+    records = []
+    for row in rows:
+        label = cell_text(row[0] if row else "")
+        uri = cell_text(row[1] if row and len(row) > 1 else "")
+        if label.startswith("[") and label.endswith("]"):
+            current = label[1:-1]
+            continue
+        if not current or current in SKIP_CLASSES or not uri or uri == "プロパティ":
+            continue
+        records.append(
+            {
+                "クラス": current,
+                "ラベル": label,
+                "URI": uri,
+                "最小出現回数": cell_text(row[2] if len(row) > 2 else ""),
+                "最大出現回数": cell_text(row[3] if len(row) > 3 else ""),
+                "値タイプ": cell_text(row[4] if len(row) > 4 else ""),
+                "値制約": cell_text(row[5] if len(row) > 5 else ""),
+                "コメント": cell_text(row[6] if len(row) > 6 else ""),
+            }
+        )
+    return records
+
+
+def read_flat_rows(rows: list[tuple]) -> list[dict[str, str]]:
+    header = [cell_text(value).replace("\ufeff", "") for value in rows[0]]
+    records = []
+    for row in rows[1:]:
+        record = {header[i]: cell_text(row[i] if i < len(row) else "") for i in range(len(header))}
+        if record.get("URI") and record.get("クラス"):
+            records.append(record)
+    return records
+
+
+def range_statement(value_range: str) -> str:
+    if not value_range:
+        return ""
     if value_range.startswith("xsd:"):
-        range_statement = f"        sh:datatype {value_range} ;"
-    elif value_range.startswith("\""):
-        range_statement = f"        sh:in ({value_range}) ;"
-    else:
-        range_statement = f"        sh:class {value_range} ;"
+        return f"        sh:datatype {value_range} ;"
+    if value_range.startswith('"'):
+        return f"        sh:in ({value_range}) ;"
+    return f"        sh:class {shorten_uri(value_range)} ;"
 
-    # コメントの追加
-    comment_statement = f'        sh:description "{comment}"@ja ;' if comment and pd.notna(comment) else ""
-    
-    # プロパティ名の追加（メタデータスキーマとして）
-    name_statement = f'        sh:name "{label}"@ja ;' if label and pd.notna(label) else ""
 
-    # プロパティ制約を追加
-    max_count_statement = f"        sh:maxCount {max_count} ;" if max_count is not None else ""
-    
-    # プロパティシェイプの各行を動的に構築
-    property_lines = [
-        "    sh:property [",
-        f"        sh:path {shortened_uri} ;"
+def convert(records: list[dict[str, str]]) -> str:
+    shapes: dict[str, str] = {}
+    for record in records:
+        uri = record.get("URI", "")
+        target_class = record.get("クラス", "")
+        value_range = record.get("値域") or infer_range(
+            target_class,
+            uri,
+            record.get("値タイプ", ""),
+            record.get("値制約", ""),
+        )
+        max_count = process_max_count(record.get("最大出現回数"))
+        if not uri or not target_class or not value_range:
+            continue
+        if max_count is None and cell_text(record.get("最大出現回数")).upper() not in {"", "N", "-", "NONE"}:
+            continue
+
+        shape_name = target_class.split(":")[-1] + "Shape"
+        shape_uri = f"ex:{shape_name}"
+        if shape_uri not in shapes:
+            shapes[shape_uri] = (
+                f"{shape_uri}\n    a sh:NodeShape ;\n    sh:targetClass {target_class} ;\n"
+            )
+
+        property_lines = [
+            "    sh:property [",
+            f"        sh:path {shorten_uri(uri)} ;",
+        ]
+        label = record.get("ラベル", "")
+        if label:
+            property_lines.append(f'        sh:name "{turtle_escape(label)}"@ja ;')
+        property_lines.append(f"        sh:minCount {process_min_count(record.get('最小出現回数'))} ;")
+        if max_count is not None:
+            property_lines.append(f"        sh:maxCount {max_count} ;")
+        statement = range_statement(value_range)
+        if statement:
+            property_lines.append(statement)
+        comment = record.get("コメント", "")
+        if comment:
+            property_lines.append(f'        sh:description "{turtle_escape(comment)}"@ja ;')
+        property_lines.append("    ] ;")
+        shapes[shape_uri] += "\n".join(property_lines) + "\n"
+
+    header = "\n".join(f"@prefix {prefix}: <{uri}> ." for prefix, uri in PREFIXES.items()) + "\n"
+    body = "".join(shape.rstrip(";") + ".\n\n" for shape in shapes.values())
+    return header + body
+
+
+def default_input() -> Path:
+    here = Path(__file__).resolve().parent
+    candidates = [
+        here / "DSPver140.xlsx",
+        here.parent.parent / "metadata-schema" / "DSPver140.xlsx",
+        here / "rcgs_metadataschema.xlsx",
     ]
-    
-    if name_statement:
-        property_lines.append(name_statement)
-    
-    property_lines.append(f"        sh:minCount {min_count} ;")
-    
-    if max_count_statement:
-        property_lines.append(max_count_statement)
-    
-    if range_statement:
-        property_lines.append(range_statement)
-    
-    if comment_statement:
-        property_lines.append(comment_statement)
-    
-    property_lines.append("    ] ;")
-    
-    property_shape = "\n".join(property_lines) + "\n"
-    shapes[shape_uri] += property_shape
+    for path in candidates:
+        if path.exists():
+            return path
+    return candidates[1]
 
-# 生成した SHACL スキーマを出力
-with open(output_ttl, "w", encoding="utf-8") as f:
-    f.write(ttl_template)
-    for shape in shapes.values():
-        f.write(shape.rstrip(";") + ".\n\n")
 
-print(f"✅ SHACL スキーマを {output_ttl} に出力しました。")
-print()
-print("📋 生成された SHACL スキーマの特徴:")
-print("  • sh:name による日本語プロパティ名の追加")
-print("  • sh:description によるコメント情報")
-print("  • 完全なプレフィックス定義")
-print("  • メタデータスキーマとして必要な情報を包含")
-print()
-print("🔍 バリデーションを実行するには:")
-print("  sh_validation_rcgscol.py を使用してください。")
+def main() -> None:
+    parser = argparse.ArgumentParser(description="DSP Excel から SHACL Turtle を作る")
+    parser.add_argument("--input", type=Path, default=default_input())
+    parser.add_argument("--output", type=Path, default=Path("rcgs_shacl_schema.ttl"))
+    args = parser.parse_args()
+    records = read_rows(args.input)
+    args.output.write_text(convert(records), encoding="utf-8")
+    print(f"SHACL スキーマを {args.output} に出力しました。")
+    print(f"入力: {args.input}")
+    print(f"プロパティ行: {len(records)}")
+
+
+if __name__ == "__main__":
+    main()

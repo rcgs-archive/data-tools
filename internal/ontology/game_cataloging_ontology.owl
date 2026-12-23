@@ -961,7 +961,13 @@ gc:publisher a owl:ObjectProperty ;
 
 gc:publisherName a owl:DatatypeProperty ;
     rdfs:label "出版者名"@ja , "Publisher Name"@en ;
-    skos:definition "目録対象リソースに関する頒布者名の情報"@ja ;
+    skos:definition "目録対象リソースに関する発行者名の情報"@ja ;
+    rdfs:domain gc:Thing ;
+    rdfs:range rdfs:Literal .
+
+gc:publisherLocation a owl:DatatypeProperty ;
+    rdfs:label "出版地"@ja , "Publisher Location"@en ;
+    skos:definition "目録対象リソースに関する発行者の所在"@ja ;
     rdfs:domain gc:Thing ;
     rdfs:range rdfs:Literal .
 

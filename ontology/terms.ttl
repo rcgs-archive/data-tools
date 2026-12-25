@@ -779,9 +779,15 @@ rcgs:category a owl:DatatypeProperty ;
 
 rcgs:contribution a owl:ObjectProperty ;
     rdfs:label "貢献"@ja, "Contribution"@en ;
-    skos:definition "選択できる難易度の段階やリスト"@ja ;
+    skos:definition "バリエーションへの貢献、スタッフと役割"@ja ;
     rdfs:domain rcgs:Variation, rcgs:Instance ;
     rdfs:range rcgs:Contribution .
+
+rcgs:contributionOf a owl:ObjectProperty ;
+    rdfs:label "貢献したバリエーション"@ja, "Contribution Of"@en ;
+    skos:definition "貢献したゲームバリエーション"@ja ;
+    rdfs:domain rcgs:Contribution ;
+    rdfs:range rcgs:Variation, rcgs:Instance .
 
 rcgs:difficultyOption a owl:DatatypeProperty ;
     rdfs:label "難易度の選択"@ja, "Difficultry Option"@en ;

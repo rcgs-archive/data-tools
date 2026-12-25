@@ -118,7 +118,7 @@ def read_dsp_rows(rows: list[tuple]) -> list[dict[str, str]]:
     records = []
     for row in rows:
         label = cell_text(row[0] if row else "")
-        uri = cell_text(row[1] if row and len(row) > 1 else "")
+        uri = cell_text(row[1] if row and len(row) > 1 else "").replace("dctems:", "dcterms:")
         if label.startswith("[") and label.endswith("]"):
             current = label[1:-1]
             continue

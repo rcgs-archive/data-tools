@@ -3017,7 +3017,7 @@ ex:TopicShape
         sh:description "リソースに関する日付"@ja ;
     ] ;
     sh:property [
-        sh:path dctems:spatial ;
+        sh:path dcterms:spatial ;
         sh:name "地理的範囲"@ja ;
         sh:minCount 0 ;
         sh:datatype xsd:string ;

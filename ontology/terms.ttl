@@ -17,7 +17,7 @@
     skos:definition "A Vocabulary for Video Game Resource Description"@en , "ビデオゲームリソースの記述のための語彙"@ja ;
     vann:preferredNamespacePrefix "rcgs" ;
     vann:preferredNamespaceUri <https://collection.rcgs.jp/terms/> ;
-    owl:versionInfo "1.8.1" ;
+    owl:versionInfo "1.8.3" ;
     dcterms:created "2019-03-28"^^xsd:date ;
     dcterms:modified "2024-02-18"^^xsd:date ;
     dcterms:license "CC0 1.0 Universal" .
@@ -61,6 +61,12 @@ rcgs:Variation
     a owl:Class ;
     rdfs:label "Variation"@en , "バリエーション"@ja ;
     skos:definition "同一の経験を提供するビデオゲームの創作的内容"@ja ;
+    rdfs:subClassOf rcgs:Work .
+
+rcgs:VideoGame
+    a owl:Class ;
+    rdfs:label "Video Game"@en , "ビデオゲーム"@ja ;
+    skos:definition "ビデオゲーム作品"@ja ;
     rdfs:subClassOf rcgs:Work .
 
 rcgs:Package
@@ -114,6 +120,18 @@ rcgs:Platform a owl:Class ;
     rdfs:label "Platform"@en , "プラットフォーム"@ja ;
     skos:definition "ゲームプレイのための標準や仕様。e.g. プレイステーション。"@ja ;
     rdfs:subClassOf rcgs:Thing .
+
+rcgs:SoftwarePlatform
+    a owl:Class ;
+    rdfs:label "Software Platform"@en , "ソフトウェアプラットフォーム"@ja ;
+    skos:definition "ソフトウェアプラットフォーム"@ja ;
+    rdfs:subClassOf rcgs:Platform .
+
+rcgs:HardwarePlatform
+    a owl:Class ;
+    rdfs:label "Hardware Platform"@en , "ハードウェアプラットフォーム"@ja ;
+    skos:definition "ハードウェアプラットフォーム"@ja ;
+    rdfs:subClassOf rcgs:Platform .
 
 rcgs:ProvisionActivity a owl:Class ;
     rdfs:label "ProvisionActivity"@en , "供給活動"@ja ;
@@ -183,7 +201,7 @@ rcgs:GameDevice
 rcgs:HandheldGameConsole
     a owl:Class ;
     rdfs:label "Handheld Game Console"@en , "家庭用携帯型ゲーム"@ja ;
-    rdfs:subClassOf rcgs:Package .
+    rdfs:subClassOf rcgs:Device .
 
 rcgs:PeripheralEquipment
     a owl:Class ;
@@ -278,7 +296,6 @@ rcgs:AcademicArticle
 rcgs:AudioDocument
     a owl:Class ;
     rdfs:label "Audio Document"@en , "音声資料"@ja ;
-
     rdfs:subClassOf rcgs:RelatedInstance .
 
 rcgs:Soundtrack
@@ -341,6 +358,12 @@ rcgs:Software
     rdfs:label "ソフトウェア"@ja, "Software" ;
     rdfs:subClassOf rcgs:MediaFormat .
 
+rcgs:PhysicalMedia
+    a owl:Class ;
+    rdfs:label "Physical Media"@en , "物理メディア"@ja ;
+    skos:definition "物理的メディア形式"@ja ;
+    rdfs:subClassOf rcgs:MediaFormat .
+
 ######### Property #########
 
 rcgs:abbreviatedTitle a owl:DatatypeProperty ;
@@ -375,8 +398,8 @@ rcgs:bugfix a owl:ObjectProperty ;
 rcgs:complements a owl:ObjectProperty ;
     rdfs:label "補完されたリソース"@ja ;
     skos:definition "リソースの補完されたリソース"@ja ;
-    rdfs:domain rcgs:Work ;
-    rdfs:range rcgs:Work .
+    rdfs:domain rcgs:Work, rcgs:Variation ;
+    rdfs:range rcgs:Work, rcgs:Variation .
 
 rcgs:connects a owl:ObjectProperty ;
     rdfs:label "接続する装置"@ja ;
@@ -423,7 +446,7 @@ rcgs:distributor
     a owl:ObjectProperty ;
     rdfs:label "頒布者"@ja , "Distributor"@en ;
     skos:definition "リソースを頒布した主体"@ja ;
-    rdfs:domain rcgs:Instance ;
+    rdfs:domain rcgs:Instance, rcgs:Device ;
     rdfs:range foaf:Agent .
 
 rcgs:donor
@@ -440,10 +463,10 @@ rcgs:embodiment a owl:ObjectProperty ;
     rdfs:range rcgs:Instance .
 
 rcgs:embodimentOf a owl:ObjectProperty ;
-    rdfs:label "収録するバリエーション"@ja ;
-    skos:definition "パッケージにより具体化される作品"@ja ;
-    rdfs:domain rcgs:Instance ;
-    rdfs:range rcgs:Work .
+    rdfs:label "具体化されるバリエーション"@ja ;
+    skos:definition "パッケージにより具体化されるバリエーション"@ja ;
+    rdfs:domain rcgs:Package ;
+    rdfs:range rcgs:Variation .
 
 rcgs:exemplar a owl:ObjectProperty ;
     rdfs:label "例示としての個別資料"@ja ;
@@ -516,7 +539,8 @@ rcgs:metacritic a owl:DatatypeProperty ;
 rcgs:middlewareOrGameEngine a owl:ObjectProperty ;
     rdfs:label "ミドルウェア・ゲームエンジン"@ja ;
     skos:definition "リソースの制作に用いられたミドルウェアもしくはゲームエンジン"@ja ;
-    rdfs:domain rcgs:Package .
+    rdfs:domain rcgs:Package ;
+    rdfs:range rdfs:Literal .
 
 rcgs:mobyGames a owl:DatatypeProperty ;
     rdfs:label "MobyGames ID"@ja , "MobyGames ID"@en ;
@@ -533,7 +557,7 @@ rcgs:modeOfIssuance a owl:ObjectProperty ;
 rcgs:modelNumber a owl:DatatypeProperty ;
     rdfs:label "型番"@ja , "Model Number"@en ;
     skos:definition "リソースの供給者が定義する型番による識別子"@ja ;
-    rdfs:domain rcgs:Instance ;
+    rdfs:domain rcgs:Instance, rcgs:Device ;
     rdfs:range rdfs:Literal .
 
 rcgs:natureOfContent a owl:DatatypeProperty ;
@@ -548,7 +572,7 @@ rcgs:ndlAuthoritiesID a owl:DatatypeProperty ;
     rdfs:domain foaf:Agent ;
     rdfs:range rdfs:Literal .
 
-rcgs:ndlBiBID a owl:DatatypeProperty ;
+rcgs:ndlBibID a owl:DatatypeProperty ;
     rdfs:label "国会図書館書誌ID"@ja ;
     skos:definition "リソースの国会図書館書誌IDによる識別子"@ja ;
     rdfs:domain rcgs:Instance ;
@@ -607,7 +631,8 @@ rcgs:publisher
 rcgs:ratingContentDescriptor a owl:ObjectProperty ;
     rdfs:label "レーティング内容記述子"@ja , "Rating Content Descriptor"@en ;
     skos:definition "年齢レーティングの要因を示す内容の種別の分類"@ja ;
-    rdfs:domain rcgs:Package .
+    rdfs:domain rcgs:Package ;
+    rdfs:range rdfs:Literal .
 
 rcgs:recordID a owl:DatatypeProperty ;
     rdfs:label "レコードID"@ja , "Record ID"@en ;
@@ -641,7 +666,7 @@ rcgs:sequel a owl:ObjectProperty ;
 
 rcgs:sequelTo a owl:ObjectProperty ;
     rdfs:label "物語上の先行のリソース"@ja ;
-    skos:definition "物語においてリソース先行するリソース"@ja ;
+    skos:definition "物語においてリソースに先行するリソース"@ja ;
     rdfs:domain rcgs:Work;
     rdfs:range rcgs:Work .
 
@@ -735,8 +760,8 @@ rcgs:youtubeGaming a owl:DatatypeProperty ;
     rdfs:domain rcgs:Work ;
     rdfs:range rdfs:Literal .
 
-rcgs:nameStatement a owl:DatatypeProperty ;
-    rdfs:label "Name Statement"@en , "表示名"@ja ;
+rcgs:agentNameStatement a owl:DatatypeProperty ;
+    rdfs:label "Agent Name Statement"@en , "エージェント表示名"@ja ;
     skos:definition "貢献者として表示される名前"@ja ;
     rdfs:domain rcgs:Contribution ;
     rdfs:range rdfs:Literal .
@@ -763,7 +788,7 @@ rcgs:agent a owl:ObjectProperty ;
     rdfs:label "主体"@ja, "Agent"@en ;
     skos:definition "貢献者である主体" ;
     rdfs:domain rcgs:Contribution ;
-    rdfs:range rcgs:Agent .
+    rdfs:range foaf:Agent .
 
 rcgs:carrierType a owl:ObjectProperty ;
     rdfs:label "キャリア種別"@ja, "Carrier Type"@en ;
@@ -787,7 +812,7 @@ rcgs:contributionOf a owl:ObjectProperty ;
     rdfs:label "貢献したバリエーション"@ja, "Contribution Of"@en ;
     skos:definition "貢献したゲームバリエーション"@ja ;
     rdfs:domain rcgs:Contribution ;
-    rdfs:range rcgs:Variation, rcgs:Instance .
+    rdfs:range rcgs:Variation .
 
 rcgs:difficultyOption a owl:DatatypeProperty ;
     rdfs:label "難易度の選択"@ja, "Difficultry Option"@en ;
@@ -866,3 +891,99 @@ rcgs:setting a owl:DatatypeProperty ;
     skos:definition "ゲーム内で位置づけられる時期"@ja ;
     rdfs:domain rcgs:Work ;
     rdfs:range rdfs:Literal .
+
+rcgs:theme a owl:ObjectProperty ;
+    rdfs:label "テーマ"@ja, "Theme"@en ;
+    skos:definition "ゲームで繰り返し登場する筋道やモチーフや主題やアイデア"@ja ;
+    rdfs:domain rcgs:Work ;
+    rdfs:range rcgs:Topic .
+
+rcgs:protagonist a owl:ObjectProperty ;
+    rdfs:label "主人公"@ja, "Protagonist"@en ;
+    skos:definition "プレイヤーが操作する主人公"@ja ;
+    rdfs:domain rcgs:Work ;
+    rdfs:range rcgs:Topic .
+
+rcgs:screenShot a owl:DatatypeProperty ;
+    rdfs:label "スクリーンショット"@ja, "Screenshot"@en ;
+    skos:definition "ゲームプレイの画面イメージ"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:gamePlayImage a owl:DatatypeProperty ;
+    rdfs:label "ゲームプレイ映像"@ja, "Game Play Image"@en ;
+    skos:definition "紹介やカットシーンを除くゲームプレイの映像"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:specialHardware a owl:ObjectProperty ;
+    rdfs:label "専用装置"@ja, "Special Hardware"@en ;
+    skos:definition "ゲームプレイに推奨されるもしくは必要とされる追加の装置"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rcgs:Device .
+
+rcgs:customizationOption a owl:DatatypeProperty ;
+    rdfs:label "カスタマイズオプション"@ja, "Customization Option"@en ;
+    skos:definition "プレイヤー個人の経験のためのキャラクターや難易度についてのゲーム内の選択"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:networkedFutures a owl:DatatypeProperty ;
+    rdfs:label "ネットワーク機能"@ja, "Networked Features"@en ;
+    skos:definition "企業や他のプレイヤーと接続しゲーム経験を提供するための機能や特徴"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:connectivity a owl:DatatypeProperty ;
+    rdfs:label "接続性"@ja, "Connectivity"@en ;
+    skos:definition "ネットワーク機能を実現する技術"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:estimatedTimeOfCompletion a owl:DatatypeProperty ;
+    rdfs:label "プレイ時間"@ja, "Estimated Time of Completion"@en ;
+    skos:definition "ゲームを完了するまでに必要とされる時間の平均"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:visualStyle a owl:DatatypeProperty ;
+    rdfs:label "ビジュアルスタイル"@ja, "Visual Style"@en ;
+    skos:definition "ゲームの認識可能な外観に共通する主要な形式"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:trailer a owl:DatatypeProperty ;
+    rdfs:label "トレイラー"@ja, "Trailer"@en ;
+    skos:definition "プロモーションのためにゲーム開発者か出版者によりリリース・承認された映像"@ja ;
+    rdfs:domain rcgs:Variation ;
+    rdfs:range rdfs:Literal .
+
+rcgs:drm a owl:DatatypeProperty ;
+    rdfs:label "DRM"@ja, "DRM"@en ;
+    skos:definition "ゲーム利用制御のためのデジタルライツ技術"@ja ;
+    rdfs:domain rcgs:Package ;
+    rdfs:range rdfs:Literal .
+
+rcgs:representativeImage a owl:DatatypeProperty ;
+    rdfs:label "代表的イメージ"@ja, "Representative Image"@en ;
+    skos:definition "ゲームを代表する公式に公開されたパッケージなどの画像"@ja ;
+    rdfs:domain rcgs:Package ;
+    rdfs:range rdfs:Literal .
+
+rcgs:mediaFormatType a owl:ObjectProperty ;
+    rdfs:label "種別"@ja, "Media Format Type"@en ;
+    skos:definition "リソースの一般形による分類"@ja ;
+    rdfs:domain rcgs:MediaFormat ;
+    rdfs:range rcgs:MediaFormat .
+
+rcgs:actedCharacter a owl:ObjectProperty ;
+    rdfs:label "キャラクター"@ja, "Acted Character"@en ;
+    skos:definition "貢献者が演じたキャラクターの指定"@ja ;
+    rdfs:domain rcgs:Contribution ;
+    rdfs:range rcgs:Topic .
+
+rcgs:agentAffiliation a owl:ObjectProperty ;
+    rdfs:label "メンバーである主体"@ja, "Agent Affiliation"@en ;
+    skos:definition "貢献者がメンバーである主体"@ja ;
+    rdfs:domain rcgs:Contribution ;
+    rdfs:range rcgs:Organization .
